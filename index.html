@@ -530,5 +530,6 @@ addEventListener('offline',()=>{if(authed)acctSet('offline')});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authed)syncNow()});
 addEventListener('focus',()=>{if(authed)syncNow()});
 init();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// 暫時停用離線快取（排查 iPhone 主畫面版登入失敗），並移除先前註冊的 service worker
+if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration('./').then(r=>r&&r.unregister()).catch(()=>{});
 </script></body></html>
