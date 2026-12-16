@@ -316,11 +316,18 @@ const goW=k=>{cur=dstr(k);drawerM=new Date(cur);view='s';render();scrollTo(0,0)}
 const goT=k=>{cur=dstr(k);drawerM=new Date(cur);view=SPL()?'c':'tl';render();scrollTo(0,0);if(SPL())scrollDay(k)};
 // 年度回顧（One Line A Day）
 const Y3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function qa(t){return esc(t).replace(/"/g,'&quot;')}
+function firstItem(k){return((raw(k,'items')||'').split('\n').map(x=>x.replace(/^[\s●◈◆•·\-–]+/,'').trim()).find(Boolean))||''}
+function yearFill(){const y=cur.getFullYear(),L=[];
+ for(let m=0;m<12;m++){const dn=new Date(y,m+1,0).getDate();for(let d=1;d<=dn;d++){const k=K(new Date(y,m,d));if((raw(k,'line')||'').trim())continue;const t=firstItem(k);if(t)L.push([k,t])}}
+ if(!L.length){alert('沒有可以補的日期：只會補「一句話是空的、而且當天有待辦」的日子');return}
+ if(!confirm(y+' 年有 '+L.length+' 天的「一句話」是空的，要用當天待辦的第一行補上嗎？\n已經有內容的不會被改動。'))return;
+ L.forEach(([k,t])=>{S.v[k+'|line']=t});save();render()}
 function yearly(){const y=cur.getFullYear(),tk=K(new Date());let cols='';
  for(let m=0;m<12;m++){const n=new Date(y,m+1,0).getDate();let rows='';
-  for(let d=1;d<=n;d++){const k=K(new Date(y,m,d));rows+=`<div class="yr${k==tk?' tdy':''}"><i>${d}</i>${inp(k,'line')}</div>`}
+  for(let d=1;d<=n;d++){const k=K(new Date(y,m,d));rows+=`<div class="yr${k==tk?' tdy':''}"><i>${d}</i>${inp(k,'line',qa(firstItem(k)))}</div>`}
   cols+=`<div class="yc"><div class="ym">${Y3[m]}</div>${rows}</div>`}
- return `<div class="yt"><button onclick="step(-1)">◀</button><span onclick="todayY()" style="cursor:pointer">${y} Yearly Review</span><button onclick="step(1)">▶</button></div><div class="scroll"><div class="yg">${cols}</div></div>`}
+ return `<div class="yt"><button onclick="step(-1)">◀</button><span onclick="todayY()" style="cursor:pointer">${y} Yearly Review</span><button onclick="step(1)">▶</button></div><div style="text-align:right;margin:0 8px 6px"><button class="mb" onclick="yearFill()">用待辦第一行補滿空白的一句話</button></div><div class="scroll"><div class="yg">${cols}</div></div>`}
 // 行事曆（週誌風格）
 const scrollDay=k=>{const e=document.getElementById('list-'+k);if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),1900)}};
 function cal(){const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate(),sk=K(cur),tk=K(new Date()),off=(new Date(y,m,1).getDay()+6)%7;
@@ -457,21 +464,25 @@ async function loadSdk(){
  try{
   const[a,au,st]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-storage.js')]);
   const app=a.initializeApp(FBCFG);sdk={au,st,auth:au.getAuth(app),storage:st.getStorage(app)};
+  try{const f=await import(B+'firebase-firestore.js');sdk.fs=f;sdk.db=f.getFirestore(app)}catch(e){console.warn('Firestore 未載入，使用定時同步')}
  }catch(e){console.warn('Firebase SDK 載入失敗（可能離線）',e);return null}
  return sdk}
 const schedule=ms=>{clearTimeout(timer);timer=setTimeout(()=>syncNow(),ms)};
-onLocalSave=()=>{rev++;if(authed){acctSet(navigator.onLine?'pending':'offline');schedule(1500)}};
-async function syncNow(){
- if(!authed||busy||!sdk)return;
+let queued=false,rt=false,noSig=false,unsub=null;
+const setPoll=()=>{clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)syncNow()},rt?120000:15000)};
+onLocalSave=()=>{rev++;if(authed){acctSet(navigator.onLine?'pending':'offline');schedule(700)}};
+async function syncNow(only){
+ if(!authed||!sdk)return;
+ if(busy){queued=true;return}
  if(!navigator.onLine){acctSet('offline');return}
  busy=true;acctSet('syncing');
  try{
   const{st,storage,auth}=sdk,uid=auth.currentUser.uid;
-  const list=await st.listAll(st.ref(storage,dir(uid)));
+  const items=(only&&only!==DEV)?[st.ref(storage,dir(uid)+only+'.json')]:(await st.listAll(st.ref(storage,dir(uid)))).items;
   let changed=false;
-  for(const it of list.items){
+  for(const it of items){
    if(it.name===DEV+'.json')continue;
-   const md=await st.getMetadata(it);
+   let md;try{md=await st.getMetadata(it)}catch(e){if(e.code==='storage/object-not-found')continue;throw e}
    if(cache[it.name]===md.updated)continue;
    const R=JSON.parse(new TextDecoder().decode(await st.getBytes(it)));
    if(mergeRemote(R))changed=true;
@@ -481,10 +492,11 @@ async function syncNow(){
   if(pushed!==rev){const snap=rev;
    const blob=new Blob([JSON.stringify(payload())],{type:'application/json'});
    await st.uploadBytes(st.ref(storage,dir(uid)+DEV+'.json'),blob,{contentType:'application/json'});
-   pushed=snap}
+   pushed=snap;
+   if(sdk.db&&!noSig){try{await sdk.fs.setDoc(sdk.fs.doc(sdk.db,'users',uid,'sync','kayla27'),{dev:DEV,t:Date.now()})}catch(e){console.warn('即時通知寫入失敗，改用定時同步',e.code);noSig=true;rt=false;setPoll()}}}
   acctSet('synced');
  }catch(e){console.error(e);acctSet(navigator.onLine?'error':'offline',e.code||e.message)}
- finally{busy=false;if(pushed!==rev&&authed)schedule(4000)}
+ finally{busy=false;if(queued){queued=false;setTimeout(()=>syncNow(),50)}else if(pushed!==rev&&authed)schedule(4000)}
 }
 async function enterUser(u){
  const key='kayla27:'+u.uid,prof={name:u.displayName,email:u.email,photo:u.photoURL};
@@ -498,10 +510,13 @@ async function enterUser(u){
  localStorage.setItem('kayla_mode','u:'+u.uid);
  authed=true;cache={};pushed=-1;rev=Math.max(rev,1);
  showLogin(false);render();acctSet('syncing');
- syncNow();clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)syncNow()},60000);
+ syncNow();
+ try{unsub&&unsub()}catch(e){}unsub=null;
+ if(sdk.db&&!noSig){try{unsub=sdk.fs.onSnapshot(sdk.fs.doc(sdk.db,'users',u.uid,'sync','kayla27'),sn=>{if(!rt){rt=true;setPoll()}const d=sn.data();if(d&&d.dev&&d.dev!==DEV)syncNow(d.dev)},e=>{console.warn('即時通知未啟用，改用定時同步',e.code);rt=false;noSig=true;setPoll()})}catch(e){noSig=true}}
+ setPoll();
 }
 function signedOut(){
- authed=false;clearInterval(poll);
+ authed=false;clearInterval(poll);try{unsub&&unsub()}catch(e){}unsub=null;
  const m=localStorage.getItem('kayla_mode');
  if(m&&m.startsWith('u:')){localStorage.removeItem('kayla_mode');ACCT.user=null;STORE_KEY=null;S={v:{}};norm();render();showLogin(true)}
  else if(!m)showLogin(true);
