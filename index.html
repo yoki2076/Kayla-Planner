@@ -449,12 +449,22 @@ render();
 let sdk=null,busy=false,authed=false,rev=0,pushed=-1,timer=null,poll=null,cache={};
 const DEV=localStorage.getItem('kayla_dev')||(()=>{const d='d'+Math.random().toString(36).slice(2,10);localStorage.setItem('kayla_dev',d);return d})();
 const dir=uid=>`users/${uid}/kayla27/`;
-const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;
+const V='10.12.0',B=`https://www.gstatic.com/firebasejs/${V}/`;
+// 使用 compat 版 SDK（和 Kinia's Planner 相同），下面包成原本程式使用的函式名稱
+const script=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error('無法載入 '+src))};document.head.appendChild(e)});
 async function loadSdk(){
  if(sdk||!FB_OK)return sdk;
  try{
-  const[a,au,st]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-storage.js')]);
-  const app=a.initializeApp(FBCFG),stg=st.getStorage(app);stg.maxOperationRetryTime=20000;stg.maxUploadRetryTime=20000;sdk={au,st,auth:au.getAuth(app),storage:stg};
+  for(const n of['app','auth','storage'])await script(B+`firebase-${n}-compat.js`);
+  const fb=window.firebase;fb.initializeApp(FBCFG);
+  const auth=fb.auth(),stg=fb.storage();stg.setMaxOperationRetryTime(20000);stg.setMaxUploadRetryTime(20000);
+  const au={GoogleAuthProvider:fb.auth.GoogleAuthProvider,
+   signInWithPopup:(a,p)=>a.signInWithPopup(p),signInWithRedirect:(a,p)=>a.signInWithRedirect(p),
+   getRedirectResult:a=>a.getRedirectResult(),onAuthStateChanged:(a,f)=>a.onAuthStateChanged(f),signOut:a=>a.signOut()};
+  const st={ref:(s,path)=>s.ref(path),listAll:r=>r.listAll(),getMetadata:r=>r.getMetadata(),
+   getBytes:async r=>{const res=await fetch(await r.getDownloadURL(),{cache:'no-store'});if(!res.ok)throw new Error('下載失敗 '+res.status);return res.arrayBuffer()},
+   uploadBytes:async(r,blob,meta)=>{await r.put(blob,meta)}};
+  sdk={au,st,auth,storage:stg};
  }catch(e){console.warn('Firebase SDK 載入失敗（可能離線）',e);return null}
  return sdk}
 const schedule=ms=>{clearTimeout(timer);timer=setTimeout(()=>syncNow(),ms)};
@@ -514,7 +524,7 @@ async function init(){
   try{await au.signInWithPopup(auth,p)}
   catch(e){
    if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code))await au.signInWithRedirect(auth,p);
-   else if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))alert('登入失敗：'+(e.code||e.message))}};
+   else if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))alert('登入失敗：'+(e.code||'')+'\n'+(e.message||'')+'\n[compat 版／'+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'主畫面':'瀏覽器')+']')}};
  ACCT.sync=()=>syncNow();
  ACCT.logout=async()=>{
   if(navigator.onLine&&rev!==pushed)await syncNow();
