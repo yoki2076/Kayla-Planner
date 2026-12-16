@@ -456,11 +456,12 @@ async function loadSdk(){
  if(sdk||!FB_OK)return sdk;
  try{
   const[a,au,st]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-storage.js')]);
-  const app=a.initializeApp(FBCFG);sdk={au,st,auth:au.getAuth(app),storage:st.getStorage(app)};
+  const app=a.initializeApp(FBCFG),stg=st.getStorage(app);stg.maxOperationRetryTime=20000;stg.maxUploadRetryTime=20000;sdk={au,st,auth:au.getAuth(app),storage:stg};
  }catch(e){console.warn('Firebase SDK 載入失敗（可能離線）',e);return null}
  return sdk}
 const schedule=ms=>{clearTimeout(timer);timer=setTimeout(()=>syncNow(),ms)};
 onLocalSave=()=>{rev++;if(authed){acctSet(navigator.onLine?'pending':'offline');schedule(1500)}};
+const syncHint=e=>{const c=e&&e.code||'',H={'storage/unauthorized':'權限不足（Storage 規則未發布，或不是本人資料夾）','storage/unauthenticated':'尚未登入','storage/retry-limit-exceeded':'連線被擋住或逾時（常見原因：CORS 尚未設定）','storage/unknown':'連線被擋住（常見原因：CORS 尚未設定）','storage/bucket-not-found':'找不到儲存桶（Storage 尚未啟用或名稱錯誤）','storage/project-not-found':'找不到專案設定','storage/quota-exceeded':'儲存空間額度已滿'};return (H[c]||'')+(c?' ['+c+']':(e&&e.message)||'')};
 async function syncNow(){
  if(!authed||busy||!sdk)return;
  if(!navigator.onLine){acctSet('offline');return}
@@ -483,7 +484,7 @@ async function syncNow(){
    await st.uploadBytes(st.ref(storage,dir(uid)+DEV+'.json'),blob,{contentType:'application/json'});
    pushed=snap}
   acctSet('synced');
- }catch(e){console.error(e);acctSet(navigator.onLine?'error':'offline',e.code||e.message)}
+ }catch(e){console.error(e);acctSet(navigator.onLine?'error':'offline',syncHint(e))}
  finally{busy=false;if(pushed!==rev&&authed)schedule(4000)}
 }
 async function enterUser(u){
