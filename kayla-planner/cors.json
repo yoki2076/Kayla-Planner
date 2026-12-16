@@ -1,7 +1,0 @@
-[
-  {
-    "origin": ["https://YOUR_GITHUB_USERNAME.github.io"],
-    "method": ["GET", "HEAD"],
-    "maxAgeSeconds": 3600
-  }
-]
