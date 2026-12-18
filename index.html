@@ -7,7 +7,6 @@
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="shortcut icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#4c2a30">
 <meta name="application-name" content="KAYLA 2027">
 <meta name="apple-mobile-web-app-title" content="KAYLA 2027">
@@ -517,15 +516,6 @@ if(FB_OK&&!MODE0)showLogin(true);
 renderAcct();document.documentElement.dataset.sync=ACCT.st;
 render();
 
-// 主畫面版登入：整頁導向 Google 再導回，不使用彈出視窗
-const STANDALONE=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-async function gRedirect(){try{
- const uri=location.origin+location.pathname.replace(/index\.html$/,'');
- const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key='+window.FIREBASE_CONFIG.apiKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({providerId:'google.com',continueUri:uri})});
- const id=new URL((await r.json()).authUri).searchParams.get('client_id'),st=Math.random().toString(36).slice(2)+Date.now();
- localStorage.setItem('kayla_state',st);
- location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:id,redirect_uri:uri,response_type:'id_token',scope:'openid email profile',nonce:st,state:st,prompt:'select_account'}))
-}catch(e){alert('無法開始登入：'+e.message)}}
 // 日期彈出卡片
 function dayCard(k){const d=dstr(k),o=document.createElement('div');o.id='dc';
  o.innerHTML=`<div class="dcb"><b>${d.getMonth()+1}月${d.getDate()}日</b><small>One Line A Day</small>${inp(k,'line')}<small>生日／星象</small>${inp(k,'tag')}<small>待辦</small>${ta(k,'items')}<p><button data-a="t">時間軸</button><button data-a="s">週誌</button><button data-a="x">完成</button></p></div>`;
@@ -566,59 +556,67 @@ setInterval(swTick,500);document.addEventListener('visibilitychange',swTick);
 
 </script>
 <script type="module">
-// Firebase：Google 登入 + Cloud Storage（每台裝置各寫一個 JSON 檔，讀取時合併，所以不會互相覆蓋）
-let sdk=null,busy=false,authed=false,rev=0,pushed=-1,timer=null,poll=null,cache={};
+// Firebase：Google 登入 + Firestore 即時同步
+// 路徑 planners/{uid}：data（JSON 字串）、writeToken、lastModified
+let sdk=null,authed=false,rev=0,pushed=-1,timer=null,pushing=false,unsub=null,ref=null,first=true,uidNow=null;
+const mine=new Set();
 const DEV=localStorage.getItem('kayla_dev')||(()=>{const d='d'+Math.random().toString(36).slice(2,10);localStorage.setItem('kayla_dev',d);return d})();
-const dir=uid=>`users/${uid}/kayla27/`;
 const V='10.12.0',B=`https://www.gstatic.com/firebasejs/${V}/`;
-// 使用 compat 版 SDK（和 Kinia's Planner 相同），下面包成原本程式使用的函式名稱
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const dKey=()=>'kayla_dirty:'+uidNow,lKey=()=>'kayla_lm:'+uidNow;   // 尚未上傳的變更／最後本機修改時間
 const script=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error('無法載入 '+src))};document.head.appendChild(e)});
 async function loadSdk(){
  if(sdk||!FB_OK)return sdk;
  try{
-  for(const n of['app','auth','storage'])await script(B+`firebase-${n}-compat.js`);
+  for(const n of['app','auth','firestore'])await script(B+`firebase-${n}-compat.js`);
   const fb=window.firebase;fb.initializeApp(FBCFG);
-  const auth=fb.auth(),stg=fb.storage();stg.setMaxOperationRetryTime(20000);stg.setMaxUploadRetryTime(20000);
+  const auth=fb.auth(),db=fb.firestore();
   const au={GoogleAuthProvider:fb.auth.GoogleAuthProvider,
    signInWithPopup:(a,p)=>a.signInWithPopup(p),signInWithRedirect:(a,p)=>a.signInWithRedirect(p),
-   getRedirectResult:a=>a.getRedirectResult(),onAuthStateChanged:(a,f)=>a.onAuthStateChanged(f),signOut:a=>a.signOut(),credential:(a,t)=>a.signInWithCredential(fb.auth.GoogleAuthProvider.credential(t))};
-  const st={ref:(s,path)=>s.ref(path),listAll:r=>r.listAll(),getMetadata:r=>r.getMetadata(),
-   getBytes:async r=>{const res=await fetch(await r.getDownloadURL(),{cache:'no-store'});if(!res.ok)throw new Error('下載失敗 '+res.status);return res.arrayBuffer()},
-   uploadBytes:async(r,blob,meta)=>{await r.put(blob,meta)}};
-  sdk={au,st,auth,storage:stg};
+   getRedirectResult:a=>a.getRedirectResult(),onAuthStateChanged:(a,f)=>a.onAuthStateChanged(f),signOut:a=>a.signOut()};
+  sdk={au,auth,db};
  }catch(e){console.warn('Firebase SDK 載入失敗（可能離線）',e);return null}
  return sdk}
-const schedule=ms=>{clearTimeout(timer);timer=setTimeout(()=>syncNow(),ms)};
-onLocalSave=()=>{rev++;if(authed){acctSet(navigator.onLine?'pending':'offline');schedule(1500)}};
-const syncHint=e=>{const c=e&&e.code||'',H={'storage/unauthorized':'權限不足（Storage 規則未發布，或不是本人資料夾）','storage/unauthenticated':'尚未登入','storage/retry-limit-exceeded':'連線被擋住或逾時（常見原因：CORS 尚未設定）','storage/unknown':'連線被擋住（常見原因：CORS 尚未設定）','storage/bucket-not-found':'找不到儲存桶（Storage 尚未啟用或名稱錯誤）','storage/project-not-found':'找不到專案設定','storage/quota-exceeded':'儲存空間額度已滿'};return (H[c]||'')+(c?' ['+c+']':(e&&e.message)||'')};
-async function syncNow(){
- if(!authed||busy||!sdk)return;
+// save() 已先寫 localStorage，這裡只負責 800ms 防抖後寫入 Firestore
+const schedule=ms=>{clearTimeout(timer);timer=setTimeout(push,ms)};
+onLocalSave=()=>{rev++;if(authed){lsSet(dKey(),'1');lsSet(lKey(),String(now()));acctSet(navigator.onLine?'pending':'offline');schedule(800)}};
+const syncHint=e=>{const c=e&&e.code||'',H={'permission-denied':'權限不足（Firestore 規則未發布，或不是本人文件）','unauthenticated':'尚未登入','unavailable':'無法連線到 Firestore','failed-precondition':'Firestore 尚未建立資料庫','not-found':'找不到 Firestore 資料庫（尚未建立？）','resource-exhausted':'額度已滿','invalid-argument':'文件可能超過 1MB 上限'};return (H[c]||'')+(c?' ['+c+']':(e&&e.message)||'')};
+// 寫入：用交易先讀取雲端、與本地合併、再寫回，所以不會蓋掉其他裝置的內容
+async function push(){
+ clearTimeout(timer);
+ if(!authed||!sdk||!ref)return;
+ if(pushing){schedule(800);return}
  if(!navigator.onLine){acctSet('offline');return}
- busy=true;acctSet('syncing');
+ pushing=true;acctSet('syncing');
+ const snap=rev,token=DEV+'.'+now().toString(36)+Math.random().toString(36).slice(2,6);let ch=false;
+ if(mine.size>40)mine.clear();mine.add(token);
  try{
-  const{st,storage,auth}=sdk,uid=auth.currentUser.uid;
-  const list=await st.listAll(st.ref(storage,dir(uid)));
-  let changed=false;
-  for(const it of list.items){
-   if(it.name===DEV+'.json')continue;
-   const md=await st.getMetadata(it);
-   if(cache[it.name]===md.updated)continue;
-   const R=JSON.parse(new TextDecoder().decode(await st.getBytes(it)));
-   if(mergeRemote(R))changed=true;
-   cache[it.name]=md.updated;
-  }
-  if(changed){try{localStorage.setItem(STORE_KEY,JSON.stringify(S))}catch(e){}softRender()}
-  if(pushed!==rev){const snap=rev;
-   const blob=new Blob([JSON.stringify(payload())],{type:'application/json'});
-   await st.uploadBytes(st.ref(storage,dir(uid)+DEV+'.json'),blob,{contentType:'application/json'});
-   pushed=snap}
+  await sdk.db.runTransaction(async tx=>{
+   const s=await tx.get(ref);
+   if(s.exists){let R=null;try{R=JSON.parse(s.data().data)}catch(e){}if(R&&mergeRemote(R))ch=true}
+   tx.set(ref,{data:JSON.stringify(payload()),writeToken:token,lastModified:now()})});
+  if(ch){try{localStorage.setItem(STORE_KEY,JSON.stringify(S))}catch(e){}softRender()}
+  pushed=snap;if(rev===snap)lsDel(dKey());
   acctSet('synced');
- }catch(e){console.error(e);acctSet(navigator.onLine?'error':'offline',syncHint(e))}
- finally{busy=false;if(pushed!==rev&&authed)schedule(4000)}
+ }catch(e){mine.delete(token);console.error(e);acctSet(navigator.onLine&&e.code!=='unavailable'?'error':'offline',navigator.onLine&&e.code!=='unavailable'?syncHint(e):'')}
+ finally{pushing=false;if(authed&&rev!==pushed)schedule(4000)}
 }
+// 即時監聽：用 writeToken 過濾自己的回音；他人推送一律先合併（合併是以欄位時間戳為準，較舊的內容不會蓋掉較新的）
+function onSnap(s){
+ if(!authed)return;
+ if(s.metadata.hasPendingWrites)return;
+ if(s.metadata.fromCache&&!navigator.onLine){acctSet('offline');return}
+ const isFirst=first;first=false;const d=s.exists?s.data():null;
+ if(!d){push();return}                                  // 雲端還沒有文件 → 建立
+ if(mine.has(d.writeToken))return;                      // 自己寫的回音
+ let R=null;try{R=JSON.parse(d.data)}catch(e){acctSet('error','雲端資料格式錯誤');return}
+ if(mergeRemote(R)){try{localStorage.setItem(STORE_KEY,JSON.stringify(S))}catch(e){}softRender()}
+ // 首次載入：本機有未上傳的變更，或本機修改時間較新 → 合併後寫回雲端
+ if(isFirst&&(lsGet(dKey())||(+lsGet(lKey())||0)>(d.lastModified||0)))schedule(0);
+ else if(!pushing&&rev===pushed||isFirst)acctSet('synced')}
 async function enterUser(u){
  const key='kayla27:'+u.uid,prof={name:u.displayName,email:u.email,photo:u.photoURL};
- try{localStorage.setItem('kayla_profile',JSON.stringify(prof))}catch(e){}
+ lsSet('kayla_profile',JSON.stringify(prof));
  ACCT.user=Object.assign({uid:u.uid},prof);
  if(STORE_KEY!==key){
   const off=(STORE_KEY==='kayla27'&&hasData(S))?S:null;
@@ -626,12 +624,16 @@ async function enterUser(u){
   if(off&&confirm('這台裝置有離線時建立的資料，要合併進這個帳號嗎？\n（選「取消」不會上傳，資料會留在這台裝置的離線模式）')){mergeRemote(payload(off));save()}
  }
  localStorage.setItem('kayla_mode','u:'+u.uid);
- authed=true;cache={};pushed=-1;rev=Math.max(rev,1);
+ uidNow=u.uid;
+ if(lsGet(lKey())===null&&hasData(S))lsSet(dKey(),'1');  // 這台裝置從未同步過 Firestore → 把本機資料合併上傳
+ authed=true;first=true;pushed=-1;rev=Math.max(rev,1);mine.clear();
  showLogin(false);render();acctSet('syncing');
- syncNow();clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)syncNow()},60000);
+ if(unsub)unsub();
+ ref=sdk.db.collection('planners').doc(u.uid);
+ unsub=ref.onSnapshot(onSnap,e=>{const off=!navigator.onLine||e.code==='unavailable';acctSet(off?'offline':'error',off?'':syncHint(e))});
 }
 function signedOut(){
- authed=false;clearInterval(poll);
+ authed=false;if(unsub){unsub();unsub=null}ref=null;clearTimeout(timer);
  const m=localStorage.getItem('kayla_mode');
  if(m&&m.startsWith('u:')){localStorage.removeItem('kayla_mode');ACCT.user=null;STORE_KEY=null;S={v:{}};norm();render();showLogin(true)}
  else if(!m)showLogin(true);
@@ -640,32 +642,26 @@ async function init(){
  if(!FB_OK){return}
  if(!await loadSdk()){return}
  const{au,auth}=sdk;
- ACCT.login=async()=>{
-  if(STANDALONE())return gRedirect();
+ // 由按鈕 onclick 直接觸發 signInWithPopup（不經過任何 await，避免被瀏覽器擋彈窗）
+ ACCT.login=()=>{
   const p=new au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
-  try{await au.signInWithPopup(auth,p)}
-  catch(e){
+  return au.signInWithPopup(auth,p).catch(async e=>{
    if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code))await au.signInWithRedirect(auth,p);
-   else if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))alert('登入失敗：'+(e.code||'')+'\n'+(e.message||'')+'\n[compat 版／'+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'主畫面':'瀏覽器')+']')}};
- ACCT.sync=()=>syncNow();
+   else if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))alert('登入失敗：'+(e.code||'')+'\n'+(e.message||''))})};
+ ACCT.sync=()=>push();
  ACCT.logout=async()=>{
-  if(navigator.onLine&&rev!==pushed)await syncNow();
+  if(navigator.onLine&&rev!==pushed)await push();
   if(rev!==pushed&&!confirm('還有尚未同步的變更，登出後會遺失。仍要登出嗎？'))return;
   if(!confirm('登出後會清除這台裝置上此帳號的本機資料（雲端資料不受影響）。確定登出？'))return;
-  try{localStorage.removeItem(STORE_KEY)}catch(e){}
+  const k=STORE_KEY;lsDel(k);lsDel(dKey());lsDel(lKey());
   await au.signOut(auth)};
- const hp=new URLSearchParams(location.hash.slice(1));
- if(hp.get('id_token')||hp.get('error')){history.replaceState(null,'',location.pathname);
-  if(hp.get('state')!==localStorage.getItem('kayla_state'))alert('登入驗證已過期，請再按一次登入');
-  else if(hp.get('error'))alert('Google 登入失敗：'+hp.get('error'));
-  else au.credential(auth,hp.get('id_token')).catch(e=>alert('登入失敗（主畫面）：'+e.code+'\n'+e.message))}
- au.getRedirectResult(auth).catch(e=>alert('登入失敗：'+(e.code||e.message)));
+ au.getRedirectResult(auth).catch(e=>{if(e&&e.code!=='auth/no-auth-event')alert('登入失敗：'+(e.code||e.message))});
  au.onAuthStateChanged(auth,u=>{u?enterUser(u):signedOut()});
 }
-addEventListener('online',()=>{if(!sdk)init();else if(authed)syncNow()});
+addEventListener('online',()=>{if(!sdk)init();else if(authed)push()});
 addEventListener('offline',()=>{if(authed)acctSet('offline')});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authed)syncNow()});
-addEventListener('focus',()=>{if(authed)syncNow()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authed&&lsGet(dKey()))push()});
+addEventListener('focus',()=>{if(authed&&lsGet(dKey()))push()});
 init();
 // 暫時停用離線快取（排查 iPhone 主畫面版登入失敗），並移除先前註冊的 service worker
 if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration('./').then(r=>r&&r.unregister()).catch(()=>{});
