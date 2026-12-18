@@ -178,6 +178,47 @@ nav .dots .dot.sel,nav #more .dots .dot.sel{border:3px solid #fff}
 :root[data-theme="dark"][data-c="navy"]{--tag:#b3c6ee}
 :root[data-c="forest"]:not([data-theme="dark"]) .kn{--kbg:#ecf1ee;--kacc:#4f7361;--khd:#4f7361;--kbtnx:#4f7361;--kbtnb:#b3c6bb;--kin:#d5e2da;--kb:#b5c7bd;--kd:#dde7e1;--ksel:#d3e0d8}
 :root[data-c="navy"]:not([data-theme="dark"]) .kn{--kbg:#eceef3;--kacc:#51658c;--khd:#51658c;--kbtnx:#51658c;--kbtnb:#b4bdd0;--kin:#d6dce9;--kb:#b6bfd3;--kd:#dde1ec;--ksel:#d4dae8}
+
+/* ===== 放大文字 + 今天標示 + 碼錶 ===== */
+body{font-size:16px}
+nav b{font-size:20px}h2{font-size:22px}
+@media(min-width:701px){nav button{font-size:15px}}
+.side .pill{font-size:20px}
+.side .r,.yr{height:30px}.side i,.yr i{font-size:15px;line-height:30px}
+.side input,.yr input{height:30px;font-size:14px}
+.yg{grid-template-columns:repeat(12,minmax(210px,1fr));min-width:2660px}.ym{font-size:17px}
+.mc b{font-size:18px}.mc .top input{font-size:13px}.mc textarea{font-size:15px}.mg>.h{font-size:14px}
+.ds .hd{font-size:15px}.mini{font-size:14px}.mini span{padding:4px 0}
+.wp .th,.wp .dt{font-size:15px}.wp .hr{font-size:14px}.wp textarea{font-size:13px}.wp .t input{font-size:14px}
+.sub{font-size:14px}.lc textarea{font-size:17px}.mb{font-size:14px}
+.kn .kh{font-size:17px}.kbd{font-size:13px}.kn .btn-sm{font-size:15px}
+.week-card textarea{font-size:16px}
+.day-num{font-size:24px}.day-weekday{font-size:14px}.day-content textarea{font-size:18px}
+.mini-calendar .l{font-size:14px}.cal-date{font-size:16px}
+.sync-card small{font-size:13px}.sync-card input,.sync-card textarea{font-size:15px}
+.time-input{font-size:15px;width:108px}.input-bar .time-input{width:114px}
+.text-bubble{font-size:17px}.jn-del-btn{font-size:19px}.input-bar textarea{font-size:17px}
+.hit{font-size:16px}.hit small{font-size:13px}
+.mi{font-size:16px}.ms,.mmeta{font-size:14px}.mbody{font-size:18px}.mtitle{font-size:26px}
+#tmenu button{font-size:16px}.ac small{font-size:14px}
+.lsub{font-size:17px}#login button{font-size:17px}.lnote{font-size:14px}
+@media(max-width:700px){
+ nav b{font-size:18px}#tabs button{font-size:15px}
+ .mg{grid-auto-rows:96px}.mg>.h{font-size:12px}.mc b{font-size:15px}.mc .top input{font-size:11px}
+ .journal-flow{padding:16px 10px}.bubble-item{gap:8px}.time-input{width:96px}
+}
+/* 今天 */
+.mini .tdy{background:var(--mv);color:#fff;border-radius:10px;font-weight:700}
+.mini .w.tdy{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--mv)}
+.cal-date.is-today:not(.selected){box-shadow:inset 0 0 0 2px var(--kacc);font-weight:700}
+/* 碼錶 */
+.bubble-item{gap:10px}.tcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.sw-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw-chip{display:inline-flex;align-items:center;gap:4px;background:var(--kti);border:1px solid var(--ktb);color:var(--kgray);border-radius:999px;padding:2px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.sw-chip.run{background:#f5c51833;border-color:#f5c518;color:var(--ktx);font-weight:700}
+.sw-chip button{background:none;border:0;color:var(--kdim);cursor:pointer;font-size:13px;padding:0 0 0 2px}
+.sw-btn{flex:none;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid var(--ktb);background:var(--kti);color:var(--kacc);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sw-btn.run{background:#f5c518;border-color:#f5c518;color:#1a1a1a}
 </style></head><body>
 <nav><b>KAYLA 2027</b>
 <span id="tabs"><button data-v="y">年度</button><button data-v="m">月曆</button><button data-v="s">週誌</button><button data-v="p">週計畫</button><button data-v="c">行事曆</button><button data-v="tl">時間軸</button><button data-v="n">備忘錄</button></span>
@@ -292,7 +333,7 @@ function month(){const y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,1
 function spread(){const s=mon(cur),y=cur.getFullYear(),mo=cur.getMonth(),n=new Date(y,mo+1,0).getDate();
  let mini=WD.map(x=>`<span>${x}</span>`).join('');const off=(new Date(y,mo,1).getDay()+6)%7;
  for(let i=0;i<off;i++)mini+='<span></span>';
- for(let d=1;d<=n;d++){const inW=K(new Date(y,mo,d))>=K(s)&&K(new Date(y,mo,d))<=K(add(s,6));mini+=`<span class="${inW?'w':''}" onclick="goW('${K(new Date(y,mo,d))}')">${d}</span>`}
+ for(let d=1;d<=n;d++){const inW=K(new Date(y,mo,d))>=K(s)&&K(new Date(y,mo,d))<=K(add(s,6));mini+=`<span class="${inW?'w':''}${K(new Date(y,mo,d))==K(new Date())?' tdy':''}" onclick="goW('${K(new Date(y,mo,d))}')">${d}</span>`}
  let cells=`<div class="ds" style="border:0">${nh(`<h2 style="font-size:16px;margin:0">${y} ${new Date(y,mo,1).toLocaleString('en',{month:'long'})}</h2>`,'mstep(-1)','mstep(1)','goToday()')}<div class="mini">${mini}</div></div>`;
  for(let i=0;i<7;i++){const d=add(s,i),k=K(d);
   cells+=`<div class="ds"><div class="hd"><span class="l jl" onclick="goT('${k}')">${d.getMonth()+1}/${d.getDate()}</span>${inp(k,'line')}<span class="r jl" onclick="goT('${k}')">週${WD[i]}</span></div>${ta(k,'items','◈ ')}</div>`}
@@ -338,7 +379,7 @@ function yearly(){const y=cur.getFullYear(),tk=K(new Date());let cols='';
 const scrollDay=k=>{const e=document.getElementById('list-'+k);if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),1900)}};
 function cal(){const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate(),sk=K(cur),tk=K(new Date()),off=(new Date(y,m,1).getDay()+6)%7;
  let mini=WD.map(x=>`<span>${x}</span>`).join('');for(let i=0;i<off;i++)mini+='<span></span>';
- for(let d=1;d<=n;d++)mini+=`<span onclick="scrollDay('${K(new Date(y,m,d))}')">${d}</span>`;
+ for(let d=1;d<=n;d++)mini+=`<span class="${K(new Date(y,m,d))==tk?'tdy':''}" onclick="scrollDay('${K(new Date(y,m,d))}')">${d}</span>`;
  const head=`<div class="cmini">${nh(`<h2 style="font-size:16px;margin:0">${y} ${new Date(y,m,1).toLocaleString('en',{month:'long'})}</h2>`,'step(-1)','step(1)','todayC()')}<div class="mini">${mini}</div></div>`;let h='';
  for(let d=1;d<=n;d++){const dt=new Date(y,m,d),k=K(dt);
   h+=`<div class="ds${k==tk?' today':''}${k==sk?' sel':''}" id="list-${k}"><div class="hd"><span class="l jl" onclick="goT('${k}')">${m+1}/${d}</span>${inp(k,'line')}<span class="r jl" onclick="goT('${k}')">週${WD[(dt.getDay()+6)%7]}</span></div>${ta(k,'items')}</div>`}
@@ -347,14 +388,13 @@ function cal(){const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).ge
 const tlMonth=n=>keep(()=>{if(tlOpen)drawerM=new Date(drawerM.getFullYear(),drawerM.getMonth()+n,1);else cur=add(cur,7*n),drawerM=new Date(cur);render()});
 const tlToggle=()=>keep(()=>{tlOpen=!tlOpen;render()});
 function miniCal(){let g=['一','二','三','四','五','六','日'].map(x=>`<div class="l">${x}</div>`).join(''),sk=K(cur);
- const cell=d=>{const k=K(d);return `<div class="cal-date ${k==sk?'selected':''} ${isWe(d)?'is-weekend':''}" onclick="pick('${k}')">${d.getDate()}</div>`};
+ const cell=d=>{const k=K(d);return `<div class="cal-date ${k==sk?'selected':''} ${k==K(new Date())?'is-today':''} ${isWe(d)?'is-weekend':''}" onclick="pick('${k}')">${d.getDate()}</div>`};
  if(tlOpen){const y=drawerM.getFullYear(),m=drawerM.getMonth(),n=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7;
   for(let i=0;i<off;i++)g+='<div></div>';for(let d=1;d<=n;d++)g+=cell(new Date(y,m,d))}
  else{const s=mon(cur);for(let i=0;i<7;i++)g+=cell(add(s,i))}
  return g}
 function tline(){const k=K(cur),d=cur,dm=tlOpen?drawerM:cur;
- const L=J(k).sort((a,b)=>a.time.localeCompare(b.time));
- const bub=L.map((j,i)=>`<div class="bubble-item" data-i="${i}"><input type="time" class="time-input" value="${j.time}" onchange="jTime('${k}',${i},this.value)"><div class="text-bubble"><div class="tx" contenteditable="true" onblur="jText('${k}',${i},this.innerText)">${esc(j.text)}</div><button class="jn-del-btn" onclick="jDel('${k}',${i})">✕</button></div></div>`).join('')||'<div class="empty">還沒有紀錄，從下方輸入開始</div>';
+ const bub=bubbles(k);
  const now=new Date().toTimeString().slice(0,5);
  return `<div class="kn tlbox"><div class="kh"><div onclick="tlToggle()" style="cursor:pointer;flex:1"><span>${d.getMonth()+1}月${d.getDate()}日 週${KW[d.getDay()]}</span><span> ${tlOpen?'▲':'▼'}</span></div><button class="btn-sm" onclick="td.click()">今天</button><button class="btn-sm mdots" onclick="tmenu(event)">⋯</button></div>
  <div class="calendar-drawer"><div class="mini-nav"><button class="btn-sm" onclick="tlMonth(-1)">◀</button><b style="cursor:pointer" onclick="td.click()">${MN[dm.getMonth()]} ${dm.getFullYear()}</b><button class="btn-sm" onclick="tlMonth(1)">▶</button></div><div class="mini-calendar">${miniCal()}</div></div>
@@ -365,7 +405,7 @@ function jAdd(k){const t=document.getElementById('jnInput'),tm=document.getEleme
  J(k).push({id:newId('j'),time:tm.value||new Date().toTimeString().slice(0,5),text:t.value,u:now()});save();render();setTimeout(()=>{const f=document.getElementById('jflow');if(f)f.scrollTop=f.scrollHeight;const i=document.getElementById('jnInput');if(i)i.blur()},0)}
 const jTime=(k,i,v)=>{J(k)[i].time=v;J(k)[i].u=now();save();render()};
 const jText=(k,i,v)=>{if(J(k)[i]){J(k)[i].text=v.replace(/\n$/,'');J(k)[i].u=now();save()}};
-const jDel=(k,i)=>{if(confirm('刪除？')){const e=J(k)[i];if(e&&e.id)S.jdel[e.id]=now();J(k).splice(i,1);save();render()}};
+const jDel=(k,i)=>{if(confirm('刪除？')){const e=J(k)[i];if(e&&e.id){S.jdel[e.id]=now();delete SW[e.id]}J(k).splice(i,1);save();render()}};
 // 備忘錄
 const MM=()=>(S.memo=S.memo||[]);let mid=null;
 const mfind=()=>MM().find(m=>m.id==mid);
@@ -387,16 +427,34 @@ function memoSet(f,v){const m=mfind();if(!m)return;m[f]=v;m.upd=new Date().toISO
  const mt=document.getElementById('mmeta');if(mt)mt.textContent=fmtFull(m.upd)}
 function memoPin(){const m=mfind();if(!m)return;m.pin=m.pin?0:1;m.u=Date.now();save();memoList();document.getElementById('mpin').textContent=m.pin?'取消釘選':'釘選'}
 function memoDel(){const m=mfind();if(!m||!confirm('刪除這則備忘錄？'))return;S.mdel[m.id]=Date.now();S.memo=MM().filter(x=>x.id!=m.id);mid=null;save();render()}
+// ===== 碼錶（時間戳計時；執行中狀態放記憶體）=====
+const SW={};
+const hm=d=>d.toTimeString().slice(0,5);
+const fmtSW=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');return h?`${p(h)}:${p(m)}:${p(x)}`:`${p(m)}:${p(x)}`};
+const PLAY='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+function bubbles(k){const L=J(k).sort((a,b)=>a.time.localeCompare(b.time));
+ return L.map((j,i)=>{const r=SW[j.id],run=!!(r&&r.run);let tg='';
+  if(run)tg+=`<span class="sw-chip run">⏱ <span class="sw-live" data-id="${j.id}">${fmtSW(Math.floor((Date.now()-r.startAt)/1000))}</span></span>`;
+  if(j.swDuration!=null)tg+=`<span class="sw-chip">⏱ ${fmtSW(j.swDuration)}</span><span class="sw-chip">${j.swStartTime} → ${j.swEndTime}<button onclick="swClear('${k}','${j.id}')" title="清除">✕</button></span>`;
+  return `<div class="bubble-item" data-i="${i}"><input type="time" class="time-input" value="${j.time}" onchange="jTime('${k}',${i},this.value)"><div class="text-bubble"><div class="tcol"><div class="tx" contenteditable="true" onblur="jText('${k}',${i},this.innerText)">${esc(j.text)}</div>${tg?`<div class="sw-tags">${tg}</div>`:''}</div><button class="jn-del-btn" onclick="jDel('${k}',${i})">✕</button></div><button class="sw-btn${run?' run':''}" onclick="swToggle('${k}','${j.id}')" title="${run?'暫停':'開始計時'}">${run?PAUSE:PLAY}</button></div>`}).join('')||'<div class="empty">還沒有紀錄，從下方輸入開始</div>'}
+// 時間軸捲動：進入頁面／換日 → 捲到最下面；一般重繪 → 維持原位置
+var jPrev={v:null,k:null},jSt=null;
+function jCap(){const f=document.getElementById('jflow');jSt=f?f.scrollTop:null}
+function jScroll(){const f=document.getElementById('jflow');if(!f){jPrev={v:null,k:null};return}
+ const same=jPrev.v===view&&jPrev.k===K(cur)&&jSt!==null;
+ f.scrollTop=same?jSt:f.scrollHeight;
+ if(!same)requestAnimationFrame(()=>{f.scrollTop=f.scrollHeight});
+ jPrev={v:view,k:K(cur)}}
 function render(){
  document.body.classList.toggle('tlv',MOB()&&view=='tl');
- const L0=document.querySelector('.splitL'),st0=L0?L0.scrollTop:0;
+ const L0=document.querySelector('.splitL'),st0=L0?L0.scrollTop:0;jCap();
  document.getElementById('m').innerHTML=month();document.getElementById('s').innerHTML=spread();document.getElementById('p').innerHTML=plan();document.getElementById('y').innerHTML=yearly();const SP=()=>`<div class="split"><div class="splitL">${cal()}</div><div class="splitR">${tline()}</div></div>`;
  document.getElementById('c').innerHTML=view=='c'?(SPL()?SP():cal()):'';document.getElementById('tl').innerHTML=view=='tl'?(SPL()?SP():tline()):'';document.getElementById('n').innerHTML=view=='n'?memoView():'';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==view));
  document.querySelectorAll('nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==view));
  const s=mon(cur);document.getElementById('lbl').textContent=view=='n'?'備忘錄':view=='y'?cur.getFullYear():view=='m'||view=='c'?`${cur.getFullYear()}/${cur.getMonth()+1}`:view=='tl'?(MOB()?`${cur.getMonth()+1}/${cur.getDate()} 週${KW[cur.getDay()]}`:K(cur)):(MOB()?`${s.getMonth()+1}/${s.getDate()} – ${add(s,6).getMonth()+1}/${add(s,6).getDate()}`:`${K(s)} ~ ${K(add(s,6))}`);
- fit();growAll();const L1=document.querySelector('.splitL');if(L1)L1.scrollTop=st0;afterRender()}
-const fitTa=t=>{if(!t.clientHeight)return;t.style.overflowY='hidden';let lo=8,hi=13;t.style.fontSize=hi+'px';if(t.scrollHeight<=t.clientHeight+1)return;while(hi-lo>1){const m=(lo+hi)>>1;t.style.fontSize=m+'px';if(t.scrollHeight>t.clientHeight+1)hi=m;else lo=m}t.style.fontSize=lo+'px';if(t.scrollHeight>t.clientHeight+1)t.style.overflowY='auto'};
+ fit();growAll();jScroll();const L1=document.querySelector('.splitL');if(L1)L1.scrollTop=st0;afterRender()}
+const fitTa=t=>{if(!t.clientHeight)return;t.style.overflowY='hidden';let lo=9,hi=15;t.style.fontSize=hi+'px';if(t.scrollHeight<=t.clientHeight+1)return;while(hi-lo>1){const m=(lo+hi)>>1;t.style.fontSize=m+'px';if(t.scrollHeight>t.clientHeight+1)hi=m;else lo=m}t.style.fontSize=lo+'px';if(t.scrollHeight>t.clientHeight+1)t.style.overflowY='auto'};
 const grow=t=>{if(!t.clientWidth)return;t.style.height='auto';t.style.height=(t.scrollHeight+t.offsetHeight-t.clientHeight)+'px'};
 const fit=()=>{document.querySelectorAll('#m .mc textarea').forEach(fitTa)};
 const growAll=()=>document.querySelectorAll('.kn textarea[data-k],#c textarea[data-k],#tl textarea[data-k]').forEach(grow);
@@ -493,6 +551,19 @@ const COL={wine:'#4c2a30',forest:'#1e3d2f',navy:'#1b2a4a'};
 const accent=c=>{if(!COL[c])c='wine';localStorage.setItem('kayla_color',c);document.documentElement.dataset.c=c;const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=COL[c];document.querySelectorAll('.dot').forEach(b=>b.classList.toggle('sel',b.dataset.c==c))};
 tg.insertAdjacentHTML('afterend','<span class="dots">'+Object.keys(COL).map(c=>`<button class="dot" data-c="${c}" title="${c}" style="background:${COL[c]}"></button>`).join('')+'</span>');
 document.querySelectorAll('.dot').forEach(b=>b.onclick=()=>accent(b.dataset.c));accent(localStorage.getItem('kayla_color'));
+// 碼錶
+function swRefresh(k){document.querySelectorAll('#jflow').forEach(f=>{const st=f.scrollTop;f.innerHTML=bubbles(k);f.scrollTop=st})}
+function swToggle(k,id){const j=J(k).find(e=>e.id==id);if(!j)return;
+ let r=SW[id];if(!r)r=SW[id]={run:false,el:(j.swDuration||0)*1000,startAt:0,t0:j.swStartTime||null};
+ if(!r.run){r.startAt=Date.now()-r.el;r.run=true;if(!r.t0)r.t0=hm(new Date())}
+ else{r.el=Date.now()-r.startAt;r.run=false;const s=Math.round(r.el/1000);
+  if(s>=1){j.swDuration=s;j.swStartTime=r.t0;j.swEndTime=hm(new Date());j.u=now();save()}}
+ swRefresh(k)}
+function swClear(k,id){const j=J(k).find(e=>e.id==id);if(!j)return;
+ delete j.swDuration;delete j.swStartTime;delete j.swEndTime;j.u=now();delete SW[id];save();swRefresh(k)}
+function swTick(){for(const id in SW){const r=SW[id];if(!r.run)continue;const s=fmtSW(Math.floor((Date.now()-r.startAt)/1000));document.querySelectorAll(`.sw-live[data-id="${id}"]`).forEach(e=>{if(e.textContent!==s)e.textContent=s})}}
+setInterval(swTick,500);document.addEventListener('visibilitychange',swTick);
+
 </script>
 <script type="module">
 // Firebase：Google 登入 + Cloud Storage（每台裝置各寫一個 JSON 檔，讀取時合併，所以不會互相覆蓋）
